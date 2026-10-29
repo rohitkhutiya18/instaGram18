@@ -52,14 +52,14 @@ services:
         image: postgres:latest
         ports:
           - "5433:5432"
-          environment:
+        environment:
             POSTGRES_DB: insta
             POSTGRES_PORT: 5432
             POSTGRES_PASSWORD: '12345'
             POSTGRES_USER: postgres 
-          volumes:
+        volumes:
             - insta-postgres-data:/var/lib/postgresql
 
-  volumes:
+volumes:
     insta-postgres-data:          
    
