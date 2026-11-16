@@ -8,8 +8,10 @@ async function bootstrap() {
   app.use(cookieParser())
   app.enableCors({
     origin:"http://localhost:5173",
-        credentials: true,
+    credentials: true,
   })
-  await app.listen(process.env.PORT ?? 3000);
+  const PORT = Number(process.env.PORT) || 3000;
+  await app.listen(PORT, '0.0.0.0');
+  console.log(`Server is running on http://localhost:${PORT}`);
 }
 bootstrap();

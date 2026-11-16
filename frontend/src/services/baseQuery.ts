@@ -6,7 +6,7 @@ import {
 } from "@reduxjs/toolkit/query/react";
 
 const baseQuery = fetchBaseQuery({
-  baseUrl: "http://localhost:3000",
+  baseUrl: "http://localhost:8080",
   prepareHeaders: (headers) => {
     const token = window.sessionStorage.getItem("accessToken");
     if (token) {
