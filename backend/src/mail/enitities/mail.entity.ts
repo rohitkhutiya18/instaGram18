@@ -8,11 +8,14 @@ export class mailEntity {
      @Column({nullable:false})
      email!:string
 
-     @Column()
-     otp!:number;
+     @Column({ type: 'varchar', length: 60 })
+     otp!:string;
 
      @Column({type:'timestamp'})
      expiresAt!:Date
+
+     @Column({ type: 'int', default: 0 })
+     attempts!:number;
 
      @CreateDateColumn()
      createAt!:Date

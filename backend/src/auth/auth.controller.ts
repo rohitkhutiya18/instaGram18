@@ -22,12 +22,11 @@ export class AuthController {
 
   @Post('/send-otp')
   sendOtp(@Body() body:{email:string}){
-    console.log(body)
      return this.authService.sendMailToUser(body.email);
   }
 
   @Post("/verify-otp")
-  verifyOtp(@Body() body:{email:string,otp:number}){
+  verifyOtp(@Body() body:{email:string,otp:string}){
    
          return this.authService.verifyOTP(body.email,body.otp)
   }

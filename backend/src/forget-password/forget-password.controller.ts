@@ -20,7 +20,6 @@ export class ForgetPasswordController {
 
   @Post('/reset-password')
   resetPassword(@Body() body:{email:string,token:string,password:string}){
-    console.log(body)
     return this.forgetPasswordService.resetPassword(body.email,body.token,body.password);
   }
 

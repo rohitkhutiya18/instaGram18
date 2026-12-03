@@ -100,7 +100,7 @@ console.log(    user.id,
     return this.mailService.setOTP(email);
   }
 
-  async verifyOTP(email: string, otp: number) {
+  async verifyOTP(email: string, otp: string) {
     return this.mailService.verifyOTP(email, otp);
   }
 

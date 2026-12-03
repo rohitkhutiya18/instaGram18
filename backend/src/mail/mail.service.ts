@@ -1,7 +1,7 @@
 import {
   BadRequestException,
-  ConflictException,
-  Inject,
+  HttpException,
+  HttpStatus,
   Injectable,
   InternalServerErrorException,
   UnauthorizedException,
@@ -12,9 +12,12 @@ import { createTransport } from 'nodemailer';
 import { mailEntity } from './enitities/mail.entity';
 import { Repository } from 'typeorm';
 import { randomInt } from 'crypto';
+import bcrypt from 'bcrypt';
 import { RegisteredUserEntity } from 'src/user/entities/RegisteredUser.entity';
-// import { REDIS_CLIENT } from 'src/redis/redis.provider';
-// import Redis from 'ioredis';
+
+const OTP_TTL_MS = 2 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 
 @Injectable()
 export class MailService {
@@ -22,7 +25,6 @@ export class MailService {
 
   constructor(
     private readonly config: ConfigService,
-    // @Inject(REDIS_CLIENT) readonly redis: Redis,
     @InjectRepository(mailEntity) private mailEntity: Repository<mailEntity>,
     @InjectRepository(RegisteredUserEntity)
     private registeredUserEntity: Repository<RegisteredUserEntity>,
@@ -52,142 +54,79 @@ export class MailService {
     }
   }
 
-  //   async setOTP(email: string) {
-  //     const otp = randomInt(1000, 10000);
-
-  //     const existingOtp = await this.mailEntity.findOne({
-  //       where: { email: email },
-  //     });
-
-  //     if (existingOtp && existingOtp.expiresAt.getTime() < Date.now()) {
-  //       await this.mailEntity.delete(existingOtp);
-  //     }
-
-  //     const data = {
-  //       email,
-  //       otp,
-  //       expiresAt: new Date(Date.now() + 2 * 60 * 1000),
-  //     };
-
-  //     const addInDb = this.mailEntity.create(data);
-
-  //     await this.mailEntity.save(addInDb);
-
-  //     const html = `<p> your OTP </p> <h2>${otp}</h2>  <br></br>  <h3> valid for 5min </h3>`;
-  //     await this.sendMail(email, html);
-
-  //     return { message: 'otp send successfully', otp };
-  //   }
-
   async setOTP(email: string) {
-    const otp = randomInt(1000, 10000);
-
-    // const key = `user:${email}`;
-    // // const cached = await this.redis.get(key);
-
-    // if (cached) {
-    //   throw new ConflictException('you already have valid otp');
-    // }
-
-    const existingOtp = await this.mailEntity.findOne({
-      where: { email: email },
+    const now = Date.now();
+    const latestOtp = await this.mailEntity.findOne({
+      where: { email },
+      order: { createAt: 'DESC' },
     });
 
-    if (existingOtp && existingOtp.expiresAt.getTime() < Date.now()) {
-      await this.mailEntity.delete(existingOtp);
+    if (
+      latestOtp &&
+      now - latestOtp.createAt.getTime() < OTP_RESEND_COOLDOWN_MS
+    ) {
+      throw new HttpException(
+        'Please wait before requesting another OTP',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
 
-    const data = {
-      email,
-      otp,
-      expiresAt: new Date(Date.now() + 2 * 60 * 1000),
-    };
+    const otp = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const otpHash = await bcrypt.hash(otp, 10);
 
-    const addInDb = this.mailEntity.create(data);
-
-    await this.mailEntity.save(addInDb);
-
-    // // await this.redis.set(key, otp, 'EX', 180);
-
-    const html = `<p> your OTP </p> <h2>${otp}</h2>  <br></br>  <h3> valid for 5min </h3>`;
+    const html = `<p>Your OTP</p><h2>${otp}</h2><p>Valid for 2 minutes.</p>`;
     await this.sendMail(email, html);
 
-    return { message: 'otp send successfully', otp };
+    await this.mailEntity.delete({ email });
+    await this.mailEntity.save(
+      this.mailEntity.create({
+        email,
+        otp: otpHash,
+        expiresAt: new Date(now + OTP_TTL_MS),
+        attempts: 0,
+      }),
+    );
+
+    return { message: 'OTP sent successfully' };
   }
 
-    async verifyOTP(email: string, otp: number) {
-      const findInRecords = await this.registeredUserEntity.findOne({
-        where: { email },
-      });
+  async verifyOTP(email: string, otp: string) {
+    const record = await this.mailEntity.findOne({ where: { email } });
 
-      if (findInRecords) {
-        await this.registeredUserEntity.delete(findInRecords);
-      }
-
-      const record = await this.mailEntity.findOne({ where: { email } });
-
-      if (!record) {
-        throw new BadRequestException('email not found');
-      }
-
-      if (record.expiresAt.getTime() < Date.now()) {
-        await this.mailEntity.remove(record);
-        throw new UnauthorizedException('Otp expired');
-      }
-
-      if (otp != record?.otp) {
-        throw new UnauthorizedException('you entered wrong top');
-      }
-
-      const addEmailAtUserEntity = this.registeredUserEntity.create({
-        email: email,
-      });
-
-      await this.registeredUserEntity.save(addEmailAtUserEntity);
-
-      await this.mailEntity.remove(record);
-
-      return { mesage: 'email verify' };
+    if (!record) {
+      throw new BadRequestException('OTP not found for this email');
     }
 
-  // async verifyOTP(email: string, otp: number) {
-  //   // const findInRecords = await this.registeredUserEntity.findOne({
-  //   //   where: { email },
-  //   // });
+    if (record.expiresAt.getTime() <= Date.now()) {
+      await this.mailEntity.remove(record);
+      throw new UnauthorizedException('OTP expired');
+    }
 
-  //   // if (findInRecords) {
-  //   //   await this.registeredUserEntity.delete(findInRecords);
-  //   // }
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      await this.mailEntity.remove(record);
+      throw new UnauthorizedException('OTP attempt limit reached');
+    }
 
-  //   // const record = await this.mailEntity.findOne({ where: { email } });
+    if (!/^\d{6}$/.test(otp) || !(await bcrypt.compare(otp, record.otp))) {
+      record.attempts += 1;
+      if (record.attempts >= MAX_OTP_ATTEMPTS) {
+        await this.mailEntity.remove(record);
+        throw new UnauthorizedException('OTP attempt limit reached');
+      }
+      await this.mailEntity.save(record);
+      throw new UnauthorizedException('Incorrect OTP');
+    }
 
-  //   const key = `user:${email}`;
-  //   const record = await this.redis.get(key);
+    const verifiedEmail = await this.registeredUserEntity.findOne({
+      where: { email },
+    });
+    if (!verifiedEmail) {
+      await this.registeredUserEntity.save(
+        this.registeredUserEntity.create({ email }),
+      );
+    }
 
-  //   console.log(record);
-  //   if (!record) {
-  //     throw new BadRequestException('email not found');
-  //   }
-  //   const recordTTL = await this.redis.ttl(key);
-  //   console.log(recordTTL);
-  //   if (recordTTL === -2) {
-  //     //   await this.mailEntity.remove(record);
-  //     throw new UnauthorizedException('Otp expired');
-  //   }
-
-  //   if (String(otp) !== record) {
-  //     throw new UnauthorizedException('you entered wrong top');
-  //   }
-
-  //   const addEmailAtUserEntity = this.registeredUserEntity.create({
-  //     email: email,
-  //   });
-
-  //   await this.registeredUserEntity.save(addEmailAtUserEntity);
-  //   await this.redis.del(key);
-
-  //   // await this.mailEntity.remove(record);
-
-  //   return { mesage: 'email verify' };
-  // }
+    await this.mailEntity.remove(record);
+    return { message: 'Email verified' };
+  }
 }

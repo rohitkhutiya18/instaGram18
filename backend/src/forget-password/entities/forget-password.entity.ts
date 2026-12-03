@@ -5,7 +5,7 @@ export class ForgetPasswordEntity {
    @PrimaryGeneratedColumn("uuid")
    id!:string;
 
-   @Column()
+   @Column({ type: 'varchar', length: 60 })
    otp!:string;
 
    @Column()
@@ -16,6 +16,9 @@ export class ForgetPasswordEntity {
 
    @Column({type:'timestamp'})
    expiresAt!:Date;
+
+   @Column({ type: 'int', default: 0 })
+   attempts!:number;
 
    @Column({nullable:true})
    resetToken?:string;
