@@ -20,4 +20,4 @@ import { NotificationModule } from 'src/notification/notification.module';
   providers: [ChatService,SocketService,ChatGateWay],
   exports:[ChatService]
 })
-export class ChatModule {}
+export class ChatModule {}  
