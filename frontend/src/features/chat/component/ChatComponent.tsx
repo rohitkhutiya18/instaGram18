@@ -1,20 +1,27 @@
-import type { chatInterface } from "../../../types/chat.interface";
+import type {
+  chatInterface,
+  userOnUserListInterface,
+} from "../../../types/chat.interface";
 import ChatHeader from "./ChatHeader";
 import MessageBubble from "./MessageBubble";
 import SendMessageInput from "./SendMessageInput";
 
 interface Props {
-  chatHistory:chatInterface[] ;
-  setChatHistory:(args:any)=>void
-  selectedUser: any;
-  setSelectedUser: (user: any) => void;
+  chatHistory: chatInterface[];
+  setChatHistory: React.Dispatch<React.SetStateAction<chatInterface[]>>;
+  selectedUser: userOnUserListInterface | null | undefined;
+  setSelectedUser: React.Dispatch<
+    React.SetStateAction<userOnUserListInterface | null | undefined>
+  >;
+  onVideoCall: (user: userOnUserListInterface) => void;
 }
 
 const ChatComponent = ({
   selectedUser,
   setSelectedUser,
   chatHistory,
-  setChatHistory
+  setChatHistory,
+  onVideoCall,
 }: Props) => {
   if (!selectedUser) return null;
 
@@ -24,6 +31,7 @@ const ChatComponent = ({
       <ChatHeader
         user={selectedUser}
         onBack={() => setSelectedUser(null)}
+        onVideoCall={() => onVideoCall(selectedUser)}
       />
 
       <div className="flex-1 overflow-hidden">
@@ -34,7 +42,6 @@ const ChatComponent = ({
       </div>
 
       <SendMessageInput 
-      setChatHistory={setChatHistory}
       user={selectedUser} />
     </div>
   );
