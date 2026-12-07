@@ -8,6 +8,8 @@ import {
   type userOnUserListInterface,
 } from "../../types/chat.interface";
 import { useLocation } from "react-router-dom";
+import { useVideoCall } from "../video-call/useVideoCall";
+import VideoCallPanel from "../video-call/VideoCallPanel";
 
 const Chat = () => {
   const [selectedUser, setSelectedUser] =
@@ -17,6 +19,7 @@ const Chat = () => {
 
   const [chatHistory, setChatHistory] = useState<chatInterface[]>([]);
   const [userList, setUserList] = useState<conversactionInterface[]>([]);
+  const videoCall = useVideoCall();
 
   const connectUser = async () => {
     try {
@@ -80,6 +83,17 @@ const Chat = () => {
     setSelectedUser(targetUser)
   },[targetUser])
 
+  const callUser = userList.find(
+    (conversation) =>
+      conversation.user.id === videoCall.call?.callerId ||
+      conversation.user.id === videoCall.call?.receiverId,
+  )?.user;
+  const callUserName =
+    (videoCall.call?.callerId === selectedUser?.id ||
+    videoCall.call?.receiverId === selectedUser?.id
+      ? selectedUser?.userName
+      : callUser?.userName) || "Instagram user";
+
   return (
     <div
       className="h-[calc(100vh-6rem)] rounded-3xl overflow-hidden border
@@ -115,8 +129,37 @@ const Chat = () => {
           chatHistory={chatHistory}
           selectedUser={selectedUser}
           setSelectedUser={setSelectedUser}
+          onVideoCall={(user) => void videoCall.initiate(user.id)}
         />
       </div>
+      {videoCall.status !== "idle" && (
+        <VideoCallPanel
+          status={videoCall.status}
+          userName={callUserName}
+          localStream={videoCall.localStream}
+          remoteStream={videoCall.remoteStream}
+          muted={videoCall.muted}
+          cameraOff={videoCall.cameraOff}
+          error={videoCall.error}
+          clearError={videoCall.clearError}
+          accept={() => void videoCall.accept()}
+          reject={() => void videoCall.reject()}
+          end={() => void videoCall.end()}
+          toggleMute={videoCall.toggleMute}
+          toggleCamera={videoCall.toggleCamera}
+        />
+      )}
+      {videoCall.error && videoCall.status === "idle" && (
+        <div
+          role="alert"
+          className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-red-700 px-4 py-3 text-sm text-white shadow-lg"
+        >
+          <span>{videoCall.error}</span>
+          <button type="button" onClick={videoCall.clearError} aria-label="Dismiss error">
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 };

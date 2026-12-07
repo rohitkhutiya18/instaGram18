@@ -9,15 +9,17 @@ import { JwtModule } from '@nestjs/jwt';
 import { SocketService } from './socket.service';
 import { ConversationEntity } from './entities/conversation.entity';
 import { NotificationModule } from 'src/notification/notification.module';
+import { WsguardGuard } from './wsguard/wsguard.guard';
 
 @Module({
-  imports:[TypeOrmModule.forFeature([ChatEntity,FollowEntity,ConversationEntity]),FollowModule,JwtModule.register({
+  imports:[TypeOrmModule.forFeature([ChatEntity,FollowEntity,ConversationEntity]),FollowModule,
+  JwtModule.register({
     secret:`${process.env.accessTokenSecret}`,
     signOptions:{
       expiresIn:"60m"}
   }),NotificationModule],
   controllers: [],
-  providers: [ChatService,SocketService,ChatGateWay],
-  exports:[ChatService]
+  providers: [ChatService,SocketService,ChatGateWay,WsguardGuard],
+  exports:[ChatService,SocketService,WsguardGuard]
 })
 export class ChatModule {}

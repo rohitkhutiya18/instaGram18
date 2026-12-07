@@ -1,19 +1,22 @@
 import { useForm } from "react-hook-form";
 import { socket } from "../../../socket/socket";
-import type { userProfileInterface } from "../../../types/user.interface";
+import type { userOnUserListInterface } from "../../../types/chat.interface";
 import Input from "../../../component/ui/input/Input";
 import { useState } from "react";
 
 
 interface props {
-  user:userProfileInterface
-  setChatHistory:(args:any)=>void
+  user: userOnUserListInterface;
 }
-const SendMessageInput = ({user}:props) => {
-  const {register,handleSubmit,formState:{errors}} = useForm()
-  const [inputMessage,setInputMessage] = useState<string>('')
+interface MessageForm {
+  message: string;
+}
 
-  const sendMessage=(data:any)=>{
+const SendMessageInput = ({ user }: props) => {
+  const { register, handleSubmit, formState: { errors } } = useForm<MessageForm>();
+  const [inputMessage, setInputMessage] = useState("");
+
+  const sendMessage = (data: MessageForm) => {
     try {
       socket.emit('sendMessage',{
         receiverId:user.id,
@@ -37,7 +40,7 @@ const SendMessageInput = ({user}:props) => {
              {...register('message')}
             value={inputMessage}
             onChange={(e)=>setInputMessage(e.target.value)}
-            error={errors.form?.message && errors.form.message}
+            error={errors.message?.message}
             placeholder="Write a message..."
             className="
             w-full 
